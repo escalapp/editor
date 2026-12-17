@@ -27,6 +27,85 @@ jobs:
         run: |
           node -e "for (const f of ['.claude-plugin/plugin.json','.claude-plugin/marketplace.json']) { JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('ok', f) }"
 
+  carpeta:
+    # Instalación con UN solo texto (megaprompt 20), sin git ni plugin: se baja el editor con curl + tar a
+    # ~/EscalappEditor/.editor (aquí en una carpeta con espacios y tildes), carpeta.mjs copia las habilidades a
+    # <config>/skills y apaga el editor si también estaba como plugin (nunca el plugin «escalapp»).
+    # Luego se simula una versión vieja y `actualizar` tiene que dejarla igual que la de este commit.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bajar el editor como lo hace el texto 20 (curl + tar, sin git)
+        run: |
+          casa="$RUNNER_TEMP/Prueba María José"
+          e="$casa/EscalappEditor/.editor"
+          echo "E=$e" >> "$GITHUB_ENV"
+          echo "CLAUDE_CONFIG_DIR=$casa/.claude" >> "$GITHUB_ENV"
+          u="https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}"
+          echo "ESCALAPP_TAR_URL=$u" >> "$GITHUB_ENV"
+          # Igual que el texto 20 (con ~), y con la carpeta del usuario en forma Windows («D:\\…»): el peor caso para tar.
+          HOME="$casa" bash -c "mkdir -p ~/EscalappEditor/.editor && cd ~/EscalappEditor/.editor && curl -fsSL \"$u\" | tar -xz --strip-components 1"
+          test -f "$e/INSTALAR.md" && test -f "$e/skills/empezar/SKILL.md"
+      - name: Bajar con PowerShell (Windows sin Git Bash)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'Peña PS\EscalappEditor\.editor'; New-Item -ItemType Directory -Force $d | Out-Null
+          curl.exe -fsSL -o "$env:TEMP\escalapp-editor.tgz" "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}"
+          tar -xzf "$env:TEMP\escalapp-editor.tgz" -C $d --strip-components 1
+          if (-not (Test-Path (Join-Path $d 'INSTALAR.md'))) { throw 'no se bajó el editor' }
+      - name: Instalar las habilidades (con el editor también como plugin)
+        run: |
+          mkdir -p "$CLAUDE_CONFIG_DIR/plugins"
+          printf '{"version":2,"plugins":{"editor@escalapp-editor":[{"scope":"user","installPath":"x"}],"escalapp@escalapp":[{"scope":"user","installPath":"y"}]}}' > "$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
+          printf '{\n  "enabledPlugins": {\n    "editor@escalapp-editor": true,\n    "escalapp@escalapp": true\n  }\n}\n' > "$CLAUDE_CONFIG_DIR/settings.json"
+          node "$E/herramientas/instalar/carpeta.mjs" instalar | tee "$RUNNER_TEMP/instalar.json"
+          node -e "
+            const fs = require('fs'), p = require('path'); const c = process.env.CLAUDE_CONFIG_DIR;
+            const r = JSON.parse(fs.readFileSync(p.join(process.env.RUNNER_TEMP, 'instalar.json'), 'utf8'));
+            if (!r.ok || r.habilidades.length !== 3) throw new Error('instalar no dio ok');
+            for (const h of ['empezar', 'editar', 'como-este']) {
+              const t = fs.readFileSync(p.join(c, 'skills', 'editor-' + h, 'SKILL.md'), 'utf8');
+              if (t.includes('\${CLAUDE_PLUGIN')) throw new Error(h + ': quedan variables del plugin');
+              if (!t.includes('name: editor-' + h)) throw new Error(h + ': nombre sin prefijo');
+              if (h !== 'empezar' && !t.includes('carpeta.mjs\" actualizar --si-toca')) throw new Error(h + ': sin actualizar');
+            }
+            const s = JSON.parse(fs.readFileSync(p.join(c, 'settings.json'), 'utf8')).enabledPlugins;
+            if (s['editor@escalapp-editor'] !== false || s['escalapp@escalapp'] !== true) throw new Error('plugins mal: ' + JSON.stringify(s));
+            console.log('habilidades OK, plugin del editor apagado, escalapp intacto');
+          "
+      - name: Actualizar desde una versión vieja
+        run: |
+          node "$E/herramientas/instalar/carpeta.mjs" actualizar --si-toca | tee "$RUNNER_TEMP/a1.json"
+          echo "viejo" > "$E/README.md"; echo "sobra" > "$E/herramientas/sobra.mjs"
+          node -e "
+            const fs = require('fs'), p = require('path'); const f = p.join(process.env.E, '.escalapp-carpeta.json');
+            const e = JSON.parse(fs.readFileSync(f, 'utf8'));
+            e.sha = '0'.repeat(40); e.comprobado = '2020-01-01T00:00:00Z'; e.archivos.push('herramientas/sobra.mjs');
+            fs.writeFileSync(f, JSON.stringify(e));
+          "
+          node "$E/herramientas/instalar/carpeta.mjs" actualizar --si-toca | tee "$RUNNER_TEMP/a2.json"
+          node -e "
+            const fs = require('fs'), p = require('path'); const E = process.env.E, T = process.env.RUNNER_TEMP;
+            const a1 = JSON.parse(fs.readFileSync(p.join(T, 'a1.json'), 'utf8'));
+            const a2 = JSON.parse(fs.readFileSync(p.join(T, 'a2.json'), 'utf8'));
+            if (a1.actualizado !== false || a1.mirado !== false) throw new Error('recién instalado no debía mirar: ' + JSON.stringify(a1));
+            if (!a2.ok || a2.actualizado !== true) throw new Error('no actualizó: ' + JSON.stringify(a2));
+            if (fs.readFileSync(p.join(E, 'README.md'), 'utf8').trim() === 'viejo') throw new Error('README no se cambió');
+            if (fs.existsSync(p.join(E, 'herramientas', 'sobra.mjs'))) throw new Error('no borró el archivo que sobra');
+            console.log('actualizado OK:', a2.cambiados, 'cambiados,', a2.borrados, 'borrados');
+          "
+          node "$E/herramientas/instalar/carpeta.mjs" estado
+
   sistemas:
     # Instalación real de `empezar` en Windows y Mac, en una carpeta con espacios y tildes (A2):
     #   · normal:   arranque de Node de la skill → instalar --si (winget / brew si existe) → prueba → repetición (A6)

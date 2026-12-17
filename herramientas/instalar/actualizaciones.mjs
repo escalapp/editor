@@ -42,7 +42,7 @@ export function rutasConfig() {
 const esObjeto = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
 // Lee un JSON recordando su forma (BOM, sangría, fin de línea) para escribirlo igual.
-function leerJson(ruta) {
+export function leerJson(ruta) {
   if (!existsSync(ruta)) return { ruta, existe: false, datos: null };
   let texto;
   try { texto = readFileSync(ruta, 'utf8'); } catch (e) { return { ruta, existe: true, datos: null, error: `no se puede leer: ${e.message}` }; }
@@ -60,7 +60,7 @@ function esperar(ms) {
 }
 
 // Escritura atómica (temporal + renombrar) con la misma forma que tenía. Reintenta si Claude tiene el archivo abierto.
-function escribirJson(info, datos) {
+export function escribirJson(info, datos) {
   let texto = JSON.stringify(datos, null, info.sangria);
   if (info.finalNl) texto += '\n';
   if (info.crlf) texto = texto.replace(/\n/g, '\r\n');
@@ -75,7 +75,7 @@ function escribirJson(info, datos) {
   throw ultimo;
 }
 
-function sello() {
+export function sello() {
   return new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').slice(0, 19);
 }
 
