@@ -128,9 +128,11 @@ jobs:
             }
             // HDR → SDR con zscale (Gyan essentials, Martin Riedl, brew).
             if (j.ffmpeg.zscale !== true) { console.error('Este ffmpeg no trae zscale: ' + j.ffmpeg.ruta); process.exit(1); }
-            // Siempre un motor gratis: whisper-cli donde se puede; Parakeet en Mac sin brew y en Windows con tildes en la ruta.
-            const esperado = process.env.RUNNER_OS === 'macOS' && '${{ matrix.modo }}' === 'normal' ? 'whisper' : 'parakeet';
+            // Siempre un motor gratis: whisper-cli donde se puede (en Windows con tildes, desde la carpeta sin tildes);
+            // Parakeet en Mac sin brew.
+            const esperado = process.env.RUNNER_OS === 'macOS' && '${{ matrix.modo }}' === 'portable' ? 'parakeet' : 'whisper';
             if (!j.transcripcion.gratis.includes(esperado)) { console.error('Se esperaba el motor ' + esperado + ' y hay: ' + JSON.stringify(j.transcripcion)); process.exit(1); }
+            if (process.env.RUNNER_OS === 'Windows' && !j.transcripcion.whisper.carpeta_sin_tildes) { console.error('En Windows con tildes, whisper debe usar la carpeta sin tildes: ' + JSON.stringify(j.transcripcion.whisper)); process.exit(1); }
             console.log('listo; zscale sí; motores gratis:', j.transcripcion.gratis.join(', '), '; opcionales que faltan:', j.opcionales_que_faltan.join(', ') || 'ninguno');
           "
 

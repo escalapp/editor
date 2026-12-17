@@ -9,7 +9,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import {
-  existsSync, readdirSync, statSync, statfsSync, writeFileSync, mkdirSync, realpathSync, readFileSync, copyFileSync,
+  existsSync, readdirSync, statSync, statfsSync, writeFileSync, mkdirSync, realpathSync, readFileSync, copyFileSync, rmSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -319,6 +319,41 @@ export function rutasQueRompenWhisper() {
     ['carpeta de trabajo', TRABAJO],
     ['carpeta temporal', os.tmpdir()],
   ].filter(([, p]) => rara(p)).map(([n]) => n);
+}
+
+// Plan B para lo anterior: una carpeta sin tildes donde whisper-cli lee su modelo, el audio y su carpeta temporal.
+// El programa puede quedarse en la carpeta con tildes (probado el 17-dic-2026 con «María José»: funciona).
+// Por orden: ESCALAPP_WHISPER_ASCII, ProgramData, Public y la raíz del disco; la primera sin tildes donde se pueda escribir.
+// null si no es Windows o no hay ninguna.
+export function carpetaAsciiWhisper() {
+  if (!ES_WIN) return null;
+  const rara = (p) => /[^\x20-\x7E]/.test(String(p || ''));
+  const candidatas = [
+    process.env.ESCALAPP_WHISPER_ASCII && path.resolve(process.env.ESCALAPP_WHISPER_ASCII),
+    process.env.ProgramData && path.join(process.env.ProgramData, 'EscalappEditor'),
+    process.env.PUBLIC && path.join(process.env.PUBLIC, 'EscalappEditor'),
+    path.join(`${process.env.SystemDrive || 'C:'}\\`, 'EscalappEditor'),
+  ].filter((d) => d && !rara(d));
+  for (const d of candidatas) {
+    const prueba = path.join(d, 'tmp', `.prueba-${process.pid}`);
+    try {
+      mkdirSync(path.dirname(prueba), { recursive: true });
+      writeFileSync(prueba, '');
+      rmSync(prueba, { force: true });
+      return d;
+    } catch { /* sin permiso: la siguiente */ }
+  }
+  return null;
+}
+
+// whisper-cli para transcribir: { exe, ascii } (ascii = carpeta sin tildes donde trabajar, o null si no hace falta).
+// null si no está instalado o si en este Windows no puede funcionar ni con la carpeta sin tildes.
+export function whisperParaTranscribir() {
+  const exe = buscarWhisper();
+  if (!exe) return null;
+  if (!rutasQueRompenWhisper().length) return { exe, ascii: null };
+  const ascii = carpetaAsciiWhisper();
+  return ascii ? { exe, ascii } : null;
 }
 
 // Parakeet (motor gratis de transcripción de HyperFrames): ¿está el modelo entero y su runtime en la caché de HyperFrames?

@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { TRABAJO, CARPETAS, MARCA_JSON, ENV, REQUISITOS, tieneClave, binario } from '../comun/rutas.mjs';
 import {
-  ES_WIN, ES_MAC, PLATAFORMA, COMPONENTES, prepararEntorno, infoNode, infoComponente, infoChrome, infoParakeet, rutasQueRompenWhisper,
+  ES_WIN, ES_MAC, PLATAFORMA, COMPONENTES, prepararEntorno, infoNode, infoComponente, infoChrome, infoParakeet, rutasQueRompenWhisper, carpetaAsciiWhisper,
   discoLibreGB, gestorWinget, gestorBrew, ocultarRuta, existeDir, esPrincipal, compararVersiones,
 } from './entorno.mjs';
 import { leerMarca } from './marca.mjs';
@@ -35,11 +35,14 @@ export function ffmpegTieneZscale() {
 
 // Motores de transcripción. whisper = whisper-cli (multilingüe). parakeet = motor de HyperFrames (25 idiomas europeos,
 // sin euskera, catalán ni gallego). scribe = ElevenLabs, solo con clave (el audio sale del ordenador).
-// En Windows, whisper-cli no vale si las carpetas que usa llevan tildes o ñ: entonces cuenta Parakeet.
+// En Windows, whisper-cli no vale con tildes o ñ en sus carpetas, salvo que haya una carpeta sin tildes donde trabajar.
 export function infoTranscripcion({ whisper = null, marca = undefined } = {}) {
   const instalado = whisper || infoComponente(COMPONENTES.find((c) => c.id === 'whisper-cli'));
   const rompen = rutasQueRompenWhisper();
-  const w = { ok: instalado.ok && rompen.length === 0, ruta: instalado.ruta };
+  // Con tildes o ñ (Windows), whisper-cli vale si hay una carpeta sin tildes donde trabajar.
+  const ascii = rompen.length ? carpetaAsciiWhisper() : null;
+  const rutasOk = rompen.length === 0 || Boolean(ascii);
+  const w = { ok: instalado.ok && rutasOk, ruta: instalado.ruta };
   const parakeet = infoParakeet();
   const scribe = tieneClave('ELEVENLABS_API_KEY');
   const m = marca === undefined ? leerMarca() : marca;
@@ -50,12 +53,12 @@ export function infoTranscripcion({ whisper = null, marca = undefined } = {}) {
   let aviso = null;
   if (gratis.length && !gratisCubre && !scribe) {
     // whisper-cli se puede poner con el portable (Windows) o con Homebrew (Mac, solo si ya está).
-    const whisperPosible = rompen.length === 0
+    const whisperPosible = rutasOk
       && (Boolean(REQUISITOS.portables?.['whisper-cli']?.[PLATAFORMA]) || Boolean(ES_MAC && gestorBrew()));
     aviso = `Tus vídeos son en «${idioma}» y el motor gratis que hay (Parakeet) no entiende ese idioma. `
       + (whisperPosible
         ? 'Hace falta whisper-cli (vuelve a lanzar instalar.mjs --si) o la clave de ElevenLabs.'
-        : rompen.length
+        : !rutasOk
           ? 'whisper-cli no funciona en este Windows porque la carpeta del usuario lleva tildes o ñ: hace falta la clave de ElevenLabs (de pago).'
           : 'En este ordenador whisper-cli no se puede poner sin Homebrew: hace falta la clave de ElevenLabs (de pago).');
   } else if (gratis.length && !gratisCubre && scribe) {
@@ -65,7 +68,8 @@ export function infoTranscripcion({ whisper = null, marca = undefined } = {}) {
     whisper: {
       ok: w.ok,
       ...(w.ruta ? { ruta: w.ruta } : {}),
-      ...(instalado.ok && rompen.length ? { instalado: true, motivo: `en Windows whisper-cli no funciona con tildes o ñ en: ${rompen.join(', ')}` } : {}),
+      ...(instalado.ok && rompen.length && ascii ? { carpeta_sin_tildes: ocultarRuta(ascii), motivo: `tildes o ñ en: ${rompen.join(', ')}; el modelo y el audio van a la carpeta sin tildes` } : {}),
+      ...(instalado.ok && rompen.length && !ascii ? { instalado: true, motivo: `en Windows whisper-cli no funciona con tildes o ñ en: ${rompen.join(', ')}` } : {}),
     },
     parakeet,
     scribe,

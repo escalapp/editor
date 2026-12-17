@@ -28,7 +28,7 @@ import {
   ES_WIN, ES_MAC, EXE, PLATAFORMA, DIR_NODE, NODE_PORTABLE, NAVEGADOR_TXT, COMPONENTES,
   prepararEntorno, infoNode, infoComponente, infoChrome, gestorWinget, gestorBrew, buscarEnWinget,
   buscarArchivo, ocultarRuta, limpiarTexto, apuntarError, compararVersiones, discoLibreGB, esPrincipal, chromeDelSistema, copiarCarpeta,
-  rutaComponente, enPathOriginal, infoParakeet, rutasQueRompenWhisper,
+  rutaComponente, enPathOriginal, infoParakeet, rutasQueRompenWhisper, carpetaAsciiWhisper,
 } from './entorno.mjs';
 import { infoTranscripcion, ffmpegTieneZscale, ytDlpDesactualizado } from './comprobar.mjs';
 
@@ -383,7 +383,7 @@ async function principal() {
     const metodo = Object.fromEntries(plan.filter((p) => p !== 'chrome' && p !== 'transcripcion')
       .map((p) => [p, CAMBIAR_POR_PORTABLE.has(p) ? (p === 'yt-dlp' ? 'portable (el que hay está desactualizado)' : 'portable (el que hay no trae zscale)') : (metodosPara(p)[0] || 'ninguno')]));
     if (plan.includes('transcripcion')) {
-      metodo.transcripcion = plan.includes('whisper-cli') && !rutasQueRompenWhisper().length ? 'whisper-cli (si no se puede, parakeet)' : 'parakeet';
+      metodo.transcripcion = plan.includes('whisper-cli') && (!rutasQueRompenWhisper().length || carpetaAsciiWhisper()) ? 'whisper-cli (si no se puede, parakeet)' : 'parakeet';
     }
     return {
       ok: true,

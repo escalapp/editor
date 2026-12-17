@@ -116,7 +116,7 @@ Lanza `NODE "${CLAUDE_PLUGIN_ROOT}/herramientas/instalar/instalar.mjs" --si`.
 - Al acabar, usa `node_llamar` como NODE.
 - `avisos`: cuéntalos en una línea cada uno.
 - `fallos` con `requerido: true`: sigue «Si algo falla», más abajo.
-- Transcripción: siempre queda un motor gratis. whisper-cli si se puede (Windows sin tildes ni ñ en la carpeta del usuario; Mac con Homebrew) y, si no, Parakeet (descarga única de unos 640 MB). Parakeet no entiende euskera, catalán ni gallego.
+- Transcripción: siempre queda un motor gratis. whisper-cli si se puede (Windows, también con tildes o ñ en la carpeta del usuario; Mac con Homebrew) y, si no, Parakeet (descarga única de unos 640 MB). Parakeet no entiende euskera, catalán ni gallego.
 
 Si aparece algún aviso del sistema:
 

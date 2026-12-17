@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tieneClave, clave, REQUISITOS } from '../comun/rutas.mjs';
-import { rutaWhisper } from '../instalar/entorno.mjs';
+import { whisperParaTranscribir, infoParakeet } from '../instalar/entorno.mjs';
 import { ffmpeg, duracion, hf, argumentos, escribirJson } from './util.mjs';
 
 // V8 (16-dic-2026): la documentación de ElevenLabs usa «scribe_v2» en sus ejemplos. Se puede cambiar sin tocar código.
@@ -41,11 +41,34 @@ export function instalarParakeet() {
 }
 
 async function transcribirGratis(wav, { idioma }) {
-  const dir = path.dirname(wav);
-  const whisper = rutaWhisper();
-  const args = ['transcribe', path.basename(wav), '--dir', '.', '--model', REQUISITOS.whisper_modelo || 'small', '--json'];
+  const w = whisperParaTranscribir();
+  const idioma2 = String(idioma || 'es').slice(0, 2).toLowerCase();
+  // Windows con tildes o ñ en las rutas: si Parakeet ya está y entiende el idioma, se usa tal cual; si no, whisper-cli
+  // trabaja en la carpeta sin tildes (modelo, audio y temporal allí) y se borra lo copiado al acabar.
+  const enAscii = Boolean(w?.ascii) && !(IDIOMAS_PARAKEET.includes(idioma2) && infoParakeet().ok);
+  let dir = path.dirname(wav);
+  let nombre = path.basename(wav);
+  let env = w && !w.ascii ? { HYPERFRAMES_WHISPER_PATH: w.exe } : {};
+  let trabajo = null;
+  if (enAscii) {
+    const tmpAscii = path.join(w.ascii, 'tmp');
+    trabajo = fs.mkdtempSync(path.join(tmpAscii, 't-'));
+    fs.copyFileSync(wav, path.join(trabajo, 'audio.wav'));
+    dir = trabajo;
+    nombre = 'audio.wav';
+    env = { HYPERFRAMES_WHISPER_PATH: w.exe, HYPERFRAMES_CACHE_DIR: path.join(w.ascii, 'cache'), TEMP: tmpAscii, TMP: tmpAscii };
+  }
+  try {
+    return transcribirConHyperframes({ dir, nombre, env, idioma });
+  } finally {
+    if (trabajo) fs.rmSync(trabajo, { recursive: true, force: true });
+  }
+}
+
+function transcribirConHyperframes({ dir, nombre, env, idioma }) {
+  const args = ['transcribe', nombre, '--dir', '.', '--model', REQUISITOS.whisper_modelo || 'small', '--json'];
   if (idioma) args.push('--language', idioma);
-  const r = hf(args, { cwd: dir, env: whisper ? { HYPERFRAMES_WHISPER_PATH: whisper } : {} });
+  const r = hf(args, { cwd: dir, env });
   const lineas = (r.stdout || '').trim().split(/\r?\n/).filter((l) => l.trim().startsWith('{'));
   let fin = null;
   for (const l of lineas) { try { const j = JSON.parse(l); if ('ok' in j) fin = j; } catch { /* línea de progreso */ } }
