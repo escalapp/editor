@@ -1,0 +1,17 @@
+# Claves del cliente: nunca al repo
+.env
+.env.*
+!.env.ejemplo
+
+# Carpetas de trabajo del cliente (viven en ~/EscalappEditor, pero por si acaso)
+mis-videos/
+referencias/
+listos/
+trabajo/
+
+# Dependencias y restos
+node_modules/
+.bin/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "referencia": { "origen": "archivo", "archivo": "referencias/ejemplo.mp4" },
+  "duracion_total": 24,
+  "partes": [
+    { "inicio": 0, "fin": 1.8, "rol": "gancho", "plano": "cara + texto grande", "capa": "cara" },
+    { "inicio": 1.8, "fin": 4.2, "rol": "desarrollo", "plano": "b-roll del producto", "capa": "recurso" },
+    { "inicio": 4.2, "fin": 14, "rol": "desarrollo", "plano": "captura arriba, persona abajo", "capa": "pantalla-partida" },
+    { "inicio": 14, "fin": 15.5, "rol": "desarrollo", "plano": "cifra grande", "capa": "tarjeta", "tarjeta": { "tipo": "numero", "valor": 3, "etiqueta": "errores que *frenan*" } },
+    { "inicio": 15.5, "fin": 20.5, "rol": "desarrollo", "plano": "cara con zooms", "capa": "cara" },
+    { "inicio": 20.5, "fin": 24, "rol": "cta", "plano": "cara + pastilla", "capa": "cara" }
+  ],
+  "ritmo": { "cortes_por_segundo": 0.9, "silencio_max": 0.3 },
+  "gancho": { "segundos": 1.8, "descripcion": "pregunta directa y texto grande arriba", "texto_pantalla": "¿Te pasa *esto*?" },
+  "gancho_grande": { "texto": "¿Te pasa *esto*?", "segundos": 1.4 },
+  "estructura": [
+    { "rol": "gancho", "desde": 0, "hasta": 0.08 },
+    { "rol": "desarrollo", "desde": 0.08, "hasta": 0.85 },
+    { "rol": "cta", "desde": 0.85, "hasta": 1 }
+  ],
+  "subtitulos": { "visibles": true, "posicion": "abajo", "tamano": "grande", "mayusculas": true, "palabras_por_golpe": 2, "palabra_activa": "fondo", "color": "acento" },
+  "zooms": { "activos": true, "intensidad": "media" },
+  "transiciones": { "tipo": "flash", "cada_cortes": 3 },
+  "texto_pantalla": [],
+  "broll": { "tipo": "ninguno" },
+  "sfx": { "volumen": 0.4, "eventos": [{ "momento": "zooms", "sonido": "whoosh" }] },
+  "musica": { "ambiente": "electrónica suave", "energia": "media" },
+  "cta": { "texto": null, "descripcion": "pastilla con la palabra a comentar" }
+}

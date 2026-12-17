@@ -1,0 +1,16 @@
+{
+  "name": "escalapp-editor-pruebas",
+  "description": "Marketplace de PRUEBAS del editor (solo para desarrollo). El oficial es escalapp/claude.",
+  "owner": {
+    "name": "Escalapp",
+    "url": "https://escalapp.es"
+  },
+  "plugins": [
+    {
+      "name": "editor",
+      "source": "./",
+      "description": "Editor de vídeo para redes de Escalapp (versión de pruebas).",
+      "category": "productividad"
+    }
+  ]
+}

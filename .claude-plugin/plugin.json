@@ -1,0 +1,19 @@
+{
+  "name": "editor",
+  "displayName": "Escalapp Editor",
+  "description": "Tu editor de vídeo para redes dentro de Claude. Pásale un reel que te guste y tus vídeos, y te monta uno con ese formato y tu marca. También corta silencios y repeticiones, pone subtítulos palabra a palabra y te deja el vídeo listo para publicar. Gratis de base.",
+  "author": {
+    "name": "Escalapp",
+    "url": "https://escalapp.es"
+  },
+  "homepage": "https://github.com/escalapp/editor",
+  "repository": "https://github.com/escalapp/editor",
+  "license": "PolyForm-Shield-1.0.0",
+  "keywords": [
+    "video",
+    "reels",
+    "edicion",
+    "subtitulos",
+    "redes-sociales"
+  ]
+}

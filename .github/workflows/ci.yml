@@ -1,0 +1,262 @@
+name: ci
+
+on:
+  push:
+    # main y las ramas de fase (f1-…, f2-…) para ver el CI antes de abrir el PR.
+    branches: [main, "f[0-9]-*"]
+  pull_request:
+
+jobs:
+  limpieza:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Nada personal en el repo (I1)
+        env:
+          ESCALAPP_LIMPIEZA_PRIVADA: ${{ secrets.ESCALAPP_LIMPIEZA_PRIVADA }}
+        run: |
+          if [ "${{ github.repository }}" = "escalapp/editor" ] && [ "${{ github.event_name }}" = "push" ] && [ -z "$ESCALAPP_LIMPIEZA_PRIVADA" ]; then
+            echo "Falta el secreto ESCALAPP_LIMPIEZA_PRIVADA: sin él no se pueden buscar los datos privados."
+            exit 1
+          fi
+          node herramientas/revisar/limpieza.mjs
+      - name: Manifiestos JSON válidos
+        run: |
+          node -e "for (const f of ['.claude-plugin/plugin.json','.claude-plugin/marketplace.json']) { JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('ok', f) }"
+
+  sistemas:
+    # Instalación real de `empezar` en Windows y Mac, en una carpeta con espacios y tildes (A2):
+    #   · normal:   arranque de Node de la skill → instalar --si (winget / brew si existe) → prueba → repetición (A6)
+    #   · portable: instalar --si --portable --forzar (todo portable a .bin, también Node) → prueba
+    # La prueba (A7) monta de verdad la muestra (cortes, transcripción gratis, subtítulos, render y QA) y exige QA PASS.
+    # Motor gratis de transcripción: whisper-cli en Mac con brew; Parakeet en Mac portable y en Windows (aquí la carpeta
+    # lleva tildes y whisper-cli de Windows no las aguanta). whisper-cli portable de Windows se prueba aparte, sin tildes.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        modo: [normal, portable]
+    runs-on: ${{ matrix.os }}
+    name: sistemas (${{ matrix.os }}, ${{ matrix.modo }})
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Carpeta de trabajo con espacios y tildes
+        run: |
+          node -e "
+            const p = require('path'); const fs = require('fs');
+            const casa = p.join(process.env.RUNNER_TEMP, 'Prueba María José');
+            const lineas = ['ESCALAPP_EDITOR_DIR=' + p.join(casa, 'EscalappEditor'), 'SALIDAS=' + p.join(process.env.RUNNER_TEMP, 'salidas')];
+            // En el modo portable, también la carpeta del usuario (caché de HyperFrames y su Chrome) lleva espacios y tildes.
+            if (process.env.MODO === 'portable') {
+              fs.mkdirSync(casa, { recursive: true });
+              lineas.push('HOME=' + casa);
+              if (process.platform === 'win32') lineas.push('USERPROFILE=' + casa);
+            }
+            fs.mkdirSync(p.join(process.env.RUNNER_TEMP, 'salidas'), { recursive: true });
+            fs.appendFileSync(process.env.GITHUB_ENV, lineas.join('\n') + '\n');
+          "
+        env:
+          MODO: ${{ matrix.modo }}
+
+      - name: La versión de Node del arranque coincide con requisitos.json
+        run: |
+          node -e "
+            const fs = require('fs');
+            const v = JSON.parse(fs.readFileSync('herramientas/comun/requisitos.json', 'utf8')).node_portable.version;
+            const s = fs.readFileSync('skills/empezar/SKILL.md', 'utf8');
+            for (const so of ['windows', 'mac']) {
+              const b = s.split('<!-- arranque:' + so + ' -->')[1].match(/\`\`\`[a-z]+\r?\n([\s\S]*?)\`\`\`/)[1];
+              if (!b.includes(v)) { console.error('El arranque ' + so + ' no usa Node ' + v); process.exit(1); }
+              fs.writeFileSync(process.env.SALIDAS + '/arranque-' + so + (so === 'windows' ? '.ps1' : '.sh'), b);
+            }
+            console.log('ok', v);
+          "
+
+      - name: Arranque de la skill (Windows PowerShell 5.1, sin Node)
+        if: matrix.modo == 'normal' && runner.os == 'Windows'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File "$env:SALIDAS\arranque-windows.ps1"
+
+      - name: Arranque de la skill (Mac, tarball comprobado)
+        if: matrix.modo == 'normal' && runner.os == 'macOS'
+        run: bash "$SALIDAS/arranque-mac.sh"
+
+      - name: NODE = Node portable (normal) o el de la máquina (portable)
+        run: |
+          if [ "${{ matrix.modo }}" = "normal" ]; then
+            if [ "$RUNNER_OS" = "Windows" ]; then N="$ESCALAPP_EDITOR_DIR/.bin/node/node.exe"; else N="$ESCALAPP_EDITOR_DIR/.bin/node/bin/node"; fi
+          else
+            N="$(node -p process.execPath)"
+          fi
+          "$N" --version
+          echo "NODE=$N" >> "$GITHUB_ENV"
+
+      - name: comprobar (antes)
+        run: '"$NODE" herramientas/instalar/comprobar.mjs | tee "$SALIDAS/comprobar-antes.json"'
+
+      - name: instalar --si
+        if: matrix.modo == 'normal'
+        run: '"$NODE" herramientas/instalar/instalar.mjs --si | tee "$SALIDAS/instalar.json"'
+
+      - name: instalar --si --portable --forzar
+        if: matrix.modo == 'portable'
+        run: |
+          "$NODE" herramientas/instalar/instalar.mjs --si --portable --forzar | tee "$SALIDAS/instalar.json"
+          # A partir de aquí, el Node portable que acaba de instalar.
+          if [ "$RUNNER_OS" = "Windows" ]; then N="$ESCALAPP_EDITOR_DIR/.bin/node/node.exe"; else N="$ESCALAPP_EDITOR_DIR/.bin/node/bin/node"; fi
+          "$N" --version
+          echo "NODE=$N" >> "$GITHUB_ENV"
+
+      - name: comprobar (después) → listo
+        run: |
+          "$NODE" herramientas/instalar/comprobar.mjs | tee "$SALIDAS/comprobar-despues.json"
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync(process.env.SALIDAS + '/comprobar-despues.json', 'utf8'));
+            if (!j.listo) { console.error('No está listo. Falta: ' + j.falta.join(', ')); process.exit(1); }
+            if ('${{ matrix.modo }}' === 'portable') {
+              for (const k of ['ffmpeg', 'ffprobe', 'yt-dlp']) if (!/EscalappEditor/.test(j[k].ruta)) { console.error(k + ' no es el portable: ' + j[k].ruta); process.exit(1); }
+            }
+            // HDR → SDR con zscale (Gyan essentials, Martin Riedl, brew).
+            if (j.ffmpeg.zscale !== true) { console.error('Este ffmpeg no trae zscale: ' + j.ffmpeg.ruta); process.exit(1); }
+            // Siempre un motor gratis: whisper-cli donde se puede; Parakeet en Mac sin brew y en Windows con tildes en la ruta.
+            const esperado = process.env.RUNNER_OS === 'macOS' && '${{ matrix.modo }}' === 'normal' ? 'whisper' : 'parakeet';
+            if (!j.transcripcion.gratis.includes(esperado)) { console.error('Se esperaba el motor ' + esperado + ' y hay: ' + JSON.stringify(j.transcripcion)); process.exit(1); }
+            console.log('listo; zscale sí; motores gratis:', j.transcripcion.gratis.join(', '), '; opcionales que faltan:', j.opcionales_que_faltan.join(', ') || 'ninguno');
+          "
+
+      - name: yt-dlp al día (versión >= yt_dlp_min)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const j = JSON.parse(fs.readFileSync(process.env.SALIDAS + '/comprobar-despues.json', 'utf8'));
+            const min = JSON.parse(fs.readFileSync('herramientas/comun/requisitos.json', 'utf8')).yt_dlp_min;
+            const y = j['yt-dlp'];
+            const a = String(y.version).split('.').map(Number), b = min.split('.').map(Number);
+            const viejo = [0, 1, 2].some((i) => (a[i] || 0) !== (b[i] || 0) && (a[i] || 0) < (b[i] || 0) && a.slice(0, i).every((n, k) => n === b[k]));
+            if (!y.ok || y.desactualizado || viejo) { console.error('yt-dlp desactualizado: ' + y.version + ' (mínimo ' + min + ')'); process.exit(1); }
+            console.log('yt-dlp ' + y.version + ' >= ' + min);
+          "
+
+      - name: marca (guardar, cambiar, leer)
+        run: |
+          "$NODE" herramientas/instalar/marca.mjs guardar --nombre "Prueba CI" --colores "#102030,#FFFFFF,#FF5500" --logo ninguno --fuente "bebas neue" --tono energico --cta "Comenta PLAN" --idioma español
+          "$NODE" herramientas/instalar/marca.mjs cambiar --cta "Escríbeme RETO"
+          "$NODE" herramientas/instalar/marca.mjs leer | tee "$SALIDAS/marca.json"
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync(process.env.SALIDAS + '/marca.json', 'utf8'));
+            if (j.faltan.length || j.marca.cta !== 'Escríbeme RETO' || j.marca.fuente !== 'Bebas Neue' || j.marca.idioma !== 'es') { console.error('marca mal'); process.exit(1); }
+          "
+
+      - name: claves (crear .env y estado, sin abrir editor)
+        run: |
+          "$NODE" herramientas/instalar/claves.mjs abrir --no-abrir
+          "$NODE" herramientas/instalar/claves.mjs estado
+
+      - name: actualizaciones (A8) con un CLAUDE_CONFIG_DIR temporal
+        run: |
+          conf="$RUNNER_TEMP/Configuración Claude"
+          vacia="$RUNNER_TEMP/Configuración vacía"
+          mkdir -p "$conf/plugins" "$vacia"
+          C="$conf" node -e "
+            const fs = require('fs'); const p = require('path'); const c = process.env.C;
+            const fuente = { source: 'github', repo: 'escalapp/claude' };
+            fs.writeFileSync(p.join(c, 'plugins', 'known_marketplaces.json'), JSON.stringify({
+              escalapp: { source: fuente, installLocation: p.join(c, 'plugins', 'marketplaces', 'escalapp'), lastUpdated: '2026-12-16T17:56:49.121Z' },
+              'otro-marketplace': { source: { source: 'github', repo: 'otra/cosa' }, installLocation: 'x', lastUpdated: '2026-12-16T17:56:49.121Z', autoUpdate: false },
+            }, null, 2));
+            fs.writeFileSync(p.join(c, 'settings.json'), JSON.stringify({
+              theme: 'dark',
+              extraKnownMarketplaces: { escalapp: { source: fuente }, 'otro-marketplace': { source: { source: 'github', repo: 'otra/cosa' } } },
+              enabledPlugins: { 'editor@escalapp': true },
+            }, null, 2) + '\\n');
+          "
+          CLAUDE_CONFIG_DIR="$conf" "$NODE" herramientas/instalar/actualizaciones.mjs estado > "$SALIDAS/act-estado-1.json" || true
+          CLAUDE_CONFIG_DIR="$conf" "$NODE" herramientas/instalar/actualizaciones.mjs activar | tee "$SALIDAS/act-activar.json"
+          CLAUDE_CONFIG_DIR="$conf" "$NODE" herramientas/instalar/actualizaciones.mjs activar > "$SALIDAS/act-activar-2.json"
+          CLAUDE_CONFIG_DIR="$conf" DISABLE_AUTOUPDATER=1 "$NODE" herramientas/instalar/actualizaciones.mjs estado > "$SALIDAS/act-apagado.json" || true
+          CLAUDE_CONFIG_DIR="$vacia" "$NODE" herramientas/instalar/actualizaciones.mjs activar > "$SALIDAS/act-vacia.json" || true
+          C="$conf" V="$vacia" node -e "
+            const fs = require('fs'); const p = require('path'); const c = process.env.C;
+            const leer = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+            const s = (n) => leer(p.join(process.env.SALIDAS, n));
+            const mal = (m) => { console.error('actualizaciones: ' + m); process.exit(1); };
+            if (s('act-estado-1.json').ok || s('act-estado-1.json').marketplaces[0].activo) mal('al principio no debía estar activo');
+            const a = s('act-activar.json');
+            if (!a.ok || a.cambios.length !== 2 || a.copias.length !== 2) mal('activar no cambió las 2 entradas con copia');
+            const k = leer(p.join(c, 'plugins', 'known_marketplaces.json'));
+            const st = leer(p.join(c, 'settings.json'));
+            if (k.escalapp.autoUpdate !== true || st.extraKnownMarketplaces.escalapp.autoUpdate !== true) mal('escalapp sin autoUpdate');
+            if (k['otro-marketplace'].autoUpdate !== false || 'autoUpdate' in st.extraKnownMarketplaces['otro-marketplace']) mal('tocó otro marketplace');
+            if ('escalapp-editor-pruebas' in k || 'escalapp-editor-pruebas' in st.extraKnownMarketplaces) mal('creó una entrada nueva');
+            if (st.theme !== 'dark' || st.enabledPlugins['editor@escalapp'] !== true) mal('tocó otros ajustes');
+            const copias = fs.readdirSync(c).concat(fs.readdirSync(p.join(c, 'plugins'))).filter((n) => n.includes('.copia-escalapp-'));
+            if (copias.length !== 2) mal('faltan las copias de seguridad');
+            if (s('act-activar-2.json').cambios.length !== 0) mal('la segunda vez volvió a cambiar algo');
+            const ap = s('act-apagado.json');
+            if (ap.ok || !(ap.apagado_por || []).includes('DISABLE_AUTOUPDATER')) mal('no detectó DISABLE_AUTOUPDATER');
+            const v = s('act-vacia.json');
+            if (v.ok || !v.guia_a_mano || fs.readdirSync(process.env.V).length) mal('sin configuración debía guiar a mano y no crear nada');
+            console.log('actualizaciones ok');
+          "
+
+      - name: whisper-cli portable de Windows (rutas sin tildes)
+        if: runner.os == 'Windows'
+        run: |
+          # Como un cliente sin tildes en su carpeta: carpeta de trabajo y caché de HyperFrames sin tildes (y sin Parakeet).
+          # Transcribe con el whisper-cli portable que acaba de poner instalar.mjs (baja el modelo small).
+          sin="$RUNNER_TEMP/sin-tildes/EscalappEditor"
+          mkdir -p "$sin/.bin" "$RUNNER_TEMP/hf-sin-tildes"
+          cp "$ESCALAPP_EDITOR_DIR/.bin/ffmpeg.exe" "$ESCALAPP_EDITOR_DIR/.bin/ffprobe.exe" "$sin/.bin/"
+          cp -r "$ESCALAPP_EDITOR_DIR/.bin/whisper" "$sin/.bin/"
+          ESCALAPP_EDITOR_DIR="$sin" HYPERFRAMES_CACHE_DIR="$RUNNER_TEMP/hf-sin-tildes" "$NODE" herramientas/montaje/transcribir.mjs recursos/muestra/muestra.mp4 "$SALIDAS/palabras-whisper.json" --idioma es --motor gratis | tee "$SALIDAS/whisper.txt"
+          grep -q "local:whisper" "$SALIDAS/whisper.txt"
+
+      - name: Repetición (A6) → «ya estaba todo listo» en menos de 2 minutos
+        run: |
+          # Misma vía que la primera vez (en el modo portable, sin brew ni winget).
+          if [ "${{ matrix.modo }}" = "portable" ]; then EXTRA=--portable; else EXTRA=; fi
+          "$NODE" herramientas/instalar/instalar.mjs --si $EXTRA | tee "$SALIDAS/instalar-2.json"
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync(process.env.SALIDAS + '/instalar-2.json', 'utf8'));
+            if (j.mensaje !== 'ya estaba todo listo' || j.instalado.length) { console.error('La repetición instaló algo'); process.exit(1); }
+            if (j.segundos >= 120) { console.error('La repetición tardó ' + j.segundos + ' s'); process.exit(1); }
+            console.log('repetición en', j.segundos, 's');
+          "
+
+      - name: prueba A7 (montaje completo de la muestra con QA PASS)
+        run: |
+          "$NODE" herramientas/instalar/prueba.mjs | tee "$SALIDAS/prueba.json"
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync(process.env.SALIDAS + '/prueba.json', 'utf8'));
+            const m = j.pasos.find((p) => p.qa);
+            if (!j.ok || !m || m.qa !== 'PASS') { console.error('La prueba no dio QA PASS'); process.exit(1); }
+            console.log('QA PASS con', m.motor, 'en', m.segundos, 's');
+          "
+
+      - name: Copia del montaje de prueba si falla
+        if: failure()
+        run: |
+          dir="$ESCALAPP_EDITOR_DIR/trabajo/prueba-instalacion"
+          if [ -d "$dir" ]; then mkdir -p "$SALIDAS/prueba-instalacion"; cp "$dir"/*.json "$dir"/*.txt "$dir"/*.jpg "$SALIDAS/prueba-instalacion/" 2>/dev/null || true; fi
+
+      - name: diagnostico (parte sin rutas personales)
+        if: always()
+        run: |
+          if [ -n "$NODE" ]; then "$NODE" herramientas/instalar/diagnostico.mjs --paso "CI" --error "sin error"; fi
+
+      - name: Guardar salidas si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: salidas-${{ matrix.os }}-${{ matrix.modo }}
+          path: ${{ runner.temp }}/salidas

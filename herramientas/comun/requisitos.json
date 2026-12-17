@@ -1,0 +1,78 @@
+{
+  "_nota": "Versiones FIJAS. Subir una = cambio probado en CI (H2). Comprobado en F1 (16-dic-2026): ver _v5 y _v6.",
+  "hyperframes": "0.10.46",
+  "node_min": "22.19.0",
+  "yt_dlp_min": "2026.12.12",
+  "whisper_modelo": "small",
+  "chrome_headless_shell": "158.0.8127.107",
+  "_v5": "hyperframes@0.10.46: engines.node >=22.19.0. Trae su propio Chrome: chrome-headless-shell 158.0.8127.107 (fijado y con suma dentro del paquete), lo baja la primera vez a ~/.cache/hyperframes/chrome; `hyperframes browser ensure` lo baja antes. No hace falta instalar Chrome. Necesita ffmpeg y ffprobe (HYPERFRAMES_FFMPEG_PATH / HYPERFRAMES_FFPROBE_PATH). Para transcribir con whisper necesita whisper-cli de whisper.cpp v1.9.5 (HYPERFRAMES_WHISPER_PATH): en Windows no lo instala solo; en Mac solo con brew o compilando.",
+  "_parakeet": "Motor gratis de transcripción de HyperFrames (sin compilar nada). Lo instala `hyperframes models install parakeet`: el modelo va a <caché de HyperFrames>/parakeet/<modelo> y su runtime (sherpa-onnx-node, de npm) a <caché>/optional. Datos sacados de hyperframes@0.10.46 (17-dic-2026): si se sube hyperframes, revisarlos. No entiende euskera, catalán ni gallego (eso necesita whisper-cli o ElevenLabs).",
+  "parakeet": {
+    "modelo": "parakeet-tdt-0.6b-v3-int8",
+    "sherpa_onnx_node": "1.13.8",
+    "plataformas": ["darwin-arm64", "darwin-x64", "win32-x64", "win32-ia32", "linux-x64", "linux-arm64"],
+    "archivos": {
+      "encoder.int8.onnx": 652184281,
+      "decoder.int8.onnx": 11845275,
+      "joiner.int8.onnx": 6355277,
+      "tokens.txt": 93939
+    }
+  },
+  "node_portable": {
+    "version": "24.24.0",
+    "url": "https://nodejs.org/dist/v{version}/node-v{version}-{plataforma}.{ext}",
+    "sumas": "https://nodejs.org/dist/v{version}/SHASUMS256.txt",
+    "sha256": {
+      "win-x64": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+      "win-arm64": "e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f",
+      "darwin-arm64": "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+      "darwin-x64": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272"
+    }
+  },
+  "_v6": "IDs comprobados el 16-dic-2026 con `winget show` y formulae de Homebrew. OpenJS.NodeJS.LTS solo trae un MSI de máquina (pide administrador), por eso en Windows Node va siempre portable. yt-dlp.yt-dlp arrastra DenoLand.Deno y yt-dlp.FFmpeg, y mikf.gallery-dl arrastra Microsoft.VCRedist (pide administrador): se instalan con --skip-dependencies.",
+  "winget": {
+    "node": null,
+    "ffmpeg": "Gyan.FFmpeg.Essentials",
+    "ffprobe": "Gyan.FFmpeg.Essentials",
+    "yt-dlp": "yt-dlp.yt-dlp",
+    "gallery-dl": "mikf.gallery-dl",
+    "whisper-cli": null
+  },
+  "_zscale": "El paso de HDR (iPhone) a SDR usa el filtro zscale de ffmpeg. Comprobado el 17-dic-2026: lo traen Gyan essentials 9.1 (portable y winget Gyan.FFmpeg.Essentials) y Martin Riedl 9.1 (Mac); el ffmpeg de Homebrew NO lo trae. Por eso en Mac ffmpeg/ffprobe van siempre portables (brew: null) e instalar.mjs cambia por el portable cualquier ffmpeg sin zscale.",
+  "brew": {
+    "node": "node",
+    "ffmpeg": null,
+    "ffprobe": null,
+    "yt-dlp": "yt-dlp",
+    "gallery-dl": "gallery-dl",
+    "whisper-cli": "whisper-cpp"
+  },
+  "portables": {
+    "ffmpeg": {
+      "win32-x64": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd", "dentro": "ffmpeg.exe" },
+      "win32-arm64": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd", "dentro": "ffmpeg.exe" },
+      "darwin-arm64": { "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip", "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1", "dentro": "ffmpeg" },
+      "darwin-x64": { "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip", "sha256": "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e", "dentro": "ffmpeg" }
+    },
+    "ffprobe": {
+      "win32-x64": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd", "dentro": "ffprobe.exe" },
+      "win32-arm64": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd", "dentro": "ffprobe.exe" },
+      "darwin-arm64": { "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffprobe.zip", "sha256": "6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd", "dentro": "ffprobe" },
+      "darwin-x64": { "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffprobe.zip", "sha256": "41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad", "dentro": "ffprobe" }
+    },
+    "yt-dlp": {
+      "win32-x64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe", "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6" },
+      "win32-arm64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_arm64.exe", "sha256": "3d672ebda85418e572033f6239c9f93f1c93b0db4f85460a84e62333e3e2a229" },
+      "darwin-arm64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos", "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619" },
+      "darwin-x64": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos", "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619" }
+    },
+    "gallery-dl": {
+      "win32-x64": { "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.22/gallery-dl.exe", "sha256": "93b935caee40296ce1d0a0498bd8cd711d9da77502e7c213bef2db6e1a9655b7" },
+      "win32-arm64": { "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.22/gallery-dl.exe", "sha256": "93b935caee40296ce1d0a0498bd8cd711d9da77502e7c213bef2db6e1a9655b7" }
+    },
+    "whisper-cli": {
+      "win32-x64": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip", "sha256": "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb", "dentro": "whisper-cli.exe", "carpeta": "whisper" },
+      "win32-arm64": { "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-win-cpu-arm64.zip", "sha256": "28c37e7b598c3d9bbfef94f3bd67f2ee6f12b7c86f3da5edcf5e4308d615ff6d", "dentro": "whisper-cli.exe", "carpeta": "whisper" }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Para el commit si lo que va dentro parece una clave (I2). Se activa con: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/.githooks/buscar-claves.mjs"

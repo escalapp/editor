@@ -1,0 +1,9 @@
+{
+  "nombre": "Mi Negocio",
+  "colores": ["#FF5A36", "#1E2A3A", "#F4EFE6"],
+  "fuente": "Montserrat",
+  "tono": "cercano",
+  "cta": "Comenta PLAN",
+  "idioma": "es",
+  "logo": "logo.png"
+}
